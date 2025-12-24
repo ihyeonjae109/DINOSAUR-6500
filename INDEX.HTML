@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>공룡 배틀</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body{margin:0;font-family:Arial;background:#111;}
+.wrap{max-width:1000px;margin:20px auto;background:#fff;padding:16px;border-radius:12px}
+.select{display:flex;gap:12px;flex-wrap:wrap}
+.charCard{width:220px;border:2px solid #ccc;border-radius:10px;padding:10px;text-align:center;cursor:pointer}
+.charCard:hover{border-color:#2b8cff}
+.charBox{height:120px;background-size:contain;background-repeat:no-repeat;background-position:center}
+button{padding:8px 16px;border:none;border-radius:8px;background:#2b8cff;color:#fff;cursor:pointer}
+canvas{width:100%;background:#dff3ff;border-radius:10px}
+
+/* HP */
+.hud{display:flex;justify-content:space-between;margin:10px 0}
+.hpbox{width:45%}
+.hpbg{background:#ccc;border-radius:8px;overflow:hidden}
+.hp{height:16px;background:linear-gradient(90deg,#7ef07e,#2ecc71);width:100%}
+
+.controls{font-size:13px;margin-top:8px}
+.centerMsg{
+  position:absolute;left:50%;top:50%;
+  transform:translate(-50%,-50%);
+  background:rgba(0,0,0,0.7);
+  color:#fff;padding:16px 24px;
+  border-radius:12px;font-size:24px;
+  display:none;
+}
+.credit{text-align:center;font-size:12px;color:#555;margin-top:8px}
+</style>
+</head>
+
+<body>
+<div class="wrap">
+
+<h2>공룡 배틀 – 캐릭터 선택</h2>
+
+<div id="selectScreen">
+  <div class="select">
+    <div class="charCard" data-char="koreanosaurus" onclick="pickChar(this)">
+      <div class="charBox" style="background-image:url('코리아노사우루스.webp')"></div>
+      코리아노사우루스
+    </div>
+    <div class="charCard" data-char="triceratops" onclick="pickChar(this)">
+      <div class="charBox" style="background-image:url('트리케라톱스.webp')"></div>
+      트리케라톱스
+    </div>
+    <div class="charCard" data-char="tyranno" onclick="pickChar(this)">
+      <div class="charBox" style="background-image:url('추청티라누스.webp')"></div>
+      티라노사우루스
+    </div>
+    <div class="charCard" data-char="argentino" onclick="pickChar(this)">
+      <div class="charBox" style="background-image:url('아르젠티노사우루스.webp')"></div>
+      아르젠티노사우루스
+    </div>
+  </div>
+
+  <p>P1: <b id="p1sel">없음</b></p>
+  <p>P2: <b id="p2sel">없음</b></p>
+
+  <button id="startBtn" onclick="startGame()" style="display:none">게임 시작</button>
+</div>
+
+<div id="gameScreen" style="display:none;position:relative">
+  <div class="hud">
+    <div class="hpbox">P1 HP<div class="hpbg"><div id="p1hp" class="hp"></div></div></div>
+    <div class="hpbox">P2 HP<div class="hpbg"><div id="p2hp" class="hp"></div></div></div>
+  </div>
+
+  <canvas id="game" width="900" height="420"></canvas>
+
+  <div class="controls">
+    🎮 P1: A/D 이동 · F 공격<br>
+    🎮 P2: ←/→ 이동 · / 공격
+  </div>
+
+  <div class="credit">제작: 이현재</div>
+  <div id="msg" class="centerMsg"></div>
+</div>
+
+</div>
+
+<script>
+/* 선택 */
+let p1choice=null,p2choice=null,turn=1;
+function pickChar(card){
+  const c=card.dataset.char;
+  if(turn===1){p1choice=c;p1sel.innerText=c;turn=2;}
+  else{
+    if(c===p1choice){alert("중복 불가");return;}
+    p2choice=c;p2sel.innerText=c;
+    startBtn.style.display="inline-block";
+  }
+}
+
+/* 캔버스 */
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+
+/* 이미지 */
+const img={
+  koreanosaurus:new Image(),
+  triceratops:new Image(),
+  tyranno:new Image(),
+  argentino:new Image()
+};
+img.koreanosaurus.src="코리아노사우루스.webp";
+img.triceratops.src="트리케라톱스.webp";
+img.tyranno.src="추청티라누스.webp";
+img.argentino.src="아르젠티노사우루스.webp";
+
+/* 플레이어 */
+let p1={x:120,y:260,cd:0};
+let p2={x:620,y:260,cd:0};
+let p1HP=100,p2HP=100;
+
+const DMG=10;
+const RANGE=140;
+const COOLDOWN=25;
+
+/* 키 */
+const keys={};
+window.addEventListener("keydown",e=>keys[e.key]=true);
+window.addEventListener("keyup",e=>keys[e.key]=false);
+
+/* 시작 */
+function startGame(){
+  selectScreen.style.display="none";
+  gameScreen.style.display="block";
+  loop();
+}
+
+/* 루프 */
+function loop(){
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+function update(){
+  if(p1HP<=0||p2HP<=0) return;
+
+  if(keys["a"]) p1.x-=4;
+  if(keys["d"]) p1.x+=4;
+  if(keys["ArrowLeft"]) p2.x-=4;
+  if(keys["ArrowRight"]) p2.x+=4;
+
+  if(p1.cd>0) p1.cd--;
+  if(p2.cd>0) p2.cd--;
+
+  if(keys["f"] && p1.cd===0){
+    if(Math.abs(p1.x-p2.x)<RANGE) p2HP-=DMG;
+    p1.cd=COOLDOWN;
+  }
+
+  if(keys["/"] && p2.cd===0){
+    if(Math.abs(p2.x-p1.x)<RANGE) p1HP-=DMG;
+    p2.cd=COOLDOWN;
+  }
+
+  if(p1HP<=0||p2HP<=0){
+    msg.style.display="block";
+    msg.innerText="KO! 플레이어 "+(p1HP<=0?2:1)+" 승리";
+  }
+}
+
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle="#7bd17b";
+  ctx.fillRect(0,canvas.height-40,canvas.width,40);
+
+  ctx.drawImage(img[p1choice],p1.x,p1.y,160,120);
+  ctx.drawImage(img[p2choice],p2.x,p2.y,160,120);
+
+  p1hp.style.width=Math.max(p1HP,0)+"%";
+  p2hp.style.width=Math.max(p2HP,0)+"%";
+}
+</script>
+</body>
+</html>
